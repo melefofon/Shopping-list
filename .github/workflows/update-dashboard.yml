@@ -1,0 +1,64 @@
+name: Update Grocery & Flyer Dashboard (On Demand)
+
+on:
+  workflow_dispatch:
+    inputs:
+      postal_code:
+        description: "Postal code for flyers & store pricing (e.g. J1R0A1 or J1X0A1)"
+        required: false
+        default: "J1R0A1"
+      custom_items:
+        description: "Optional comma-separated items (overrides Keep if Keep is not configured)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate live grocery & flyer snapshot
+        env:
+          POSTAL_CODE: ${{ inputs.postal_code || 'J1R0A1' }}
+          SNAPSHOT_ITEMS: ${{ inputs.custom_items }}
+          KEEP_EMAIL: ${{ secrets.KEEP_EMAIL }}
+          KEEP_MASTER_TOKEN: ${{ secrets.KEEP_MASTER_TOKEN }}
+          KEEP_NOTE_TITLE: ${{ secrets.KEEP_NOTE_TITLE || 'Shopping List' }}
+          LUFA_EMAIL: ${{ secrets.LUFA_EMAIL }}
+          LUFA_PASSWORD: ${{ secrets.LUFA_PASSWORD }}
+          LUFA_PREFERRED_PUP: ${{ secrets.LUFA_PREFERRED_PUP || 'st-elie' }}
+          GOOGLE_SHEETS_WEBHOOK_URL: ${{ secrets.GOOGLE_SHEETS_WEBHOOK_URL }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SHEETS_CREDENTIALS_JSON: ${{ secrets.GOOGLE_SHEETS_CREDENTIALS_JSON }}
+        run: python scripts/generate_snapshot.py
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

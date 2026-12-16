@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estrie Plant-Based Grocery &amp; Flyer Planner</title>
+  <link rel="stylesheet" href="static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">🌱</span>
+        <div>
+          <h1>Estrie Grocery &amp; Flyer Planner</h1>
+          <p class="subtitle">Avril · IGA · Provigo · Maxi · Lufa — Plant-Based &amp; Fresh Produce</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="postal-picker">
+          <span>Postal Code</span>
+          <select id="postalSelect">
+            <option value="J1R0A1">J1R 0A1 (Sherbrooke / St-Élie)</option>
+            <option value="J1X0A1">J1X 0A1 (Magog)</option>
+            <option value="CUSTOM">Custom…</option>
+          </select>
+          <input id="postalCustom" type="text" placeholder="J1R0A1" maxlength="7" class="hidden" />
+        </label>
+
+        <div class="status-pills" id="statusPills">
+          <span class="pill pill-muted" id="keepPill" title="Google Keep status">Keep: …</span>
+          <span class="pill pill-muted" id="sheetsPill" title="Google Sheets price history">Sheets: …</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Static Snapshot Banner (only shown on GitHub Pages) -->
+    <div id="snapshotBanner" class="banner banner-info hidden">
+      <span>📸 Viewing static GitHub Pages snapshot (<strong id="snapshotDate"></strong>). Run locally or trigger the GitHub Actions workflow to refresh live prices &amp; sync with Google Keep.</span>
+    </div>
+
+    <!-- Lufa Farms Basket & Drop-Off Banner -->
+    <section class="lufa-banner" id="lufaBanner">
+      <div class="lufa-left">
+        <div class="lufa-title">
+          <span class="lufa-dot" id="lufaDot"></span>
+          <strong>Lufa Farms Basket</strong>
+          <span class="badge badge-local">Local (Québec)</span>
+        </div>
+        <div class="lufa-grid">
+          <div><span class="meta-label">Next Basket:</span> <strong id="lufaNextDate">Loading…</strong></div>
+          <div><span class="meta-label">Drop-Off:</span> <strong id="lufaPup">Loading…</strong></div>
+          <div><span class="meta-label">Market Close:</span> <strong id="lufaClose">Loading…</strong></div>
+        </div>
+        <p class="lufa-note" id="lufaNote"></p>
+      </div>
+      <div class="lufa-right">
+        <select id="lufaPupSelect" title="Preferred Estrie drop-off location">
+          <option value="st-elie">Familiprix — Rte 220, St-Élie</option>
+          <option value="magog">123Zero — Magog</option>
+        </select>
+        <a href="https://montreal.lufa.com/en/marketplace" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open Lufa ↗</a>
+      </div>
+    </section>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="compare">🛒 Shopping List Grid</button>
+      <button class="tab" data-tab="flyers">🏷️ Weekly Produce &amp; Plant-Based Flyers <span class="tab-count" id="flyerCountBadge">0</span></button>
+    </nav>
+
+    <!-- TAB 1: SHOPPING LIST PRICE COMPARISON -->
+    <main id="tab-compare" class="tab-panel active">
+      <section class="card list-input-card">
+        <div class="card-header">
+          <div>
+            <h2>Your Shopping List</h2>
+            <p class="muted">One item per line. Bilingual FR/EN synonyms &amp; strict plant-based filtering run automatically.</p>
+          </div>
+          <div class="btn-row">
+            <button id="btnLoadKeep" class="btn btn-secondary">📥 Load from Google Keep</button>
+            <select id="optimizeSelect" title="Highlight best store by">
+              <option value="unit">Optimize by Normalized Unit Price ($/100g, $/100ml)</option>
+              <option value="price">Optimize by Sticker Price ($)</option>
+            </select>
+            <button id="btnCompare" class="btn btn-primary">🔍 Search 5 Stores</button>
+          </div>
+        </div>
+        <textarea id="shoppingListInput" rows="4" placeholder="tofu&#10;oat milk&#10;butter&#10;yogurt&#10;sausage&#10;avocados&#10;spinach&#10;blueberries&#10;chickpeas">tofu
+oat milk
+butter
+yogurt
+sausage
+avocados
+spinach
+blueberries</textarea>
+        <div id="compareStatus" class="status-line"></div>
+      </section>
+
+      <!-- Best Store & Multi-Store Split Calculator -->
+      <section id="splitSection" class="card split-card hidden">
+        <div class="card-header">
+          <div>
+            <h2>Best Store &amp; Multi-Store Split Calculator</h2>
+            <p class="muted">Click any store cell in the grid below to customize your split, then push checklists to Google Keep.</p>
+          </div>
+          <div class="btn-row">
+            <button id="btnApplyTwoSplit" class="btn btn-outline btn-sm">Apply Best 2-Store Split</button>
+            <button id="btnApplyAllSplit" class="btn btn-outline btn-sm">Apply Lowest-Per-Item Split</button>
+            <button id="btnCopySplit" class="btn btn-secondary btn-sm">📋 Copy Split Lists</button>
+            <button id="btnPushKeep" class="btn btn-primary btn-sm">📤 Push Split Lists to Keep</button>
+          </div>
+        </div>
+
+        <div class="split-highlights" id="splitHighlights"></div>
+        <div class="single-store-bar" id="singleStoreBar"></div>
+        <div class="active-split-preview" id="activeSplitPreview"></div>
+      </section>
+
+      <!-- 5-Store Comparison Grid -->
+      <section id="gridSection" class="card grid-card hidden">
+        <div class="card-header">
+          <h2>5-Store Price Comparison Grid</h2>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch swatch-best"></span> Best Value</span>
+            <span class="legend-item"><span class="swatch swatch-selected"></span> Selected for Split</span>
+            <span class="badge badge-organic">Organic</span>
+            <span class="badge badge-local">Local (Québec)</span>
+            <span class="badge badge-sale">Sale</span>
+            <span class="badge badge-deal">🔥 Real Deal</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="price-grid" id="priceGrid">
+            <thead>
+              <tr>
+                <th class="col-item">Item (FR/EN)</th>
+                <th>Avril</th>
+                <th>IGA</th>
+                <th>Provigo</th>
+                <th>Maxi</th>
+                <th>Lufa</th>
+              </tr>
+            </thead>
+            <tbody id="priceGridBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 2: WEEKLY FLYERS -->
+    <main id="tab-flyers" class="tab-panel">
+      <section class="card flyer-controls-card">
+        <div class="card-header">
+          <div>
+            <h2>Weekly Flyers — Fresh Produce &amp; Plant-Based Deals</h2>
+            <p class="muted" id="flyerDatesSummary">Click "Load Weekly Flyers" to pull current Quebec flyers for Avril, IGA, Provigo, and Maxi.</p>
+          </div>
+          <div class="btn-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chkUpcoming" />
+              <span>Include next week sneak peek</span>
+            </label>
+            <button id="btnLoadFlyers" class="btn btn-primary">🏷️ Load Weekly Flyers</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <div class="filter-group" id="storeFilterPills"></div>
+          <div class="filter-group" id="categoryFilterPills"></div>
+          <div class="filter-right">
+            <input type="search" id="flyerSearchInput" placeholder="Filter deals (e.g. tofu, avocat, bio)…" />
+            <select id="flyerSortSelect">
+              <option value="discount">Sort: Biggest % Off</option>
+              <option value="price">Sort: Lowest Price</option>
+              <option value="unit">Sort: Lowest Unit Price</option>
+              <option value="store">Sort: Store</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section id="flyerGrid" class="flyer-grid">
+        <div class="empty-state">Click <strong>Load Weekly Flyers</strong> above to browse this week's fresh produce &amp; plant-based deals.</div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="static/app.js"></script>
+</body>
+</html>
